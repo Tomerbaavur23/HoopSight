@@ -628,6 +628,17 @@ function renderHero(infos) {
     pct >= 60 ? "Favorite. Small edge, so avoid players who might sit." :
     pct >= 45 ? "Toss-up. Injury news and pick timing can decide this one." :
     pct >= 25 ? "Underdog. Some higher-ceiling picks make sense." : "Big underdog. You need high-ceiling games.";
+  var myPts = D.me.points || 0, opPts = D.opp.points || 0;
+  var anyOpen = infos.some(function (i) { return !UI.off[i.pid] && i.rows.some(function (r) { return r.avail; }); });
+  if (!anyOpen && (myPts > 0 || opPts > 0)) {
+    var won = myPts > opPts, tie = myPts === opPts;
+    el.innerHTML = '<div class="hero-top"><div><div class="hero-k">Week ' + D.week + ' · final · vs ' + esc(opp) + '</div>' +
+      '<div class="hero-h num">' + f1(myPts) + '<small>your actual score</small></div>' +
+      '<div class="hero-s">' + (tie ? 'Tied with ' : won ? 'You won against ' : 'You lost to ') + esc(opp) + ' ' + f1(opPts) + '. These are the points Sleeper recorded for the games you picked.</div></div></div>' +
+      '<div class="hero-stats"><div class="hs"><b class="num">' + f1(myPts) + ' vs ' + f1(opPts) + '</b><span>final score</span></div></div>' +
+      '<div class="todo"><h2>What to do now</h2><p class="hint">Nothing. All games this week are done. New picks open when Sleeper starts the next week.</p></div>';
+    return;
+  }
   var banked = 0, bankedN = 0, left = 0;
   infos.forEach(function (i) { if (UI.off[i.pid]) return; if (i.locked != null) { banked += i.locked; bankedN++; } else if (i.rec) left++; });
   var acts = [];
@@ -652,8 +663,8 @@ function renderHero(infos) {
   el.innerHTML =
     '<div class="hero-top"><div><div class="hero-k">Week ' + D.week + ' · vs ' + esc(opp) + '</div>' +
     '<div class="hero-h num">' + pct + '%<small>chance to win</small></div><div class="hero-s">' + verdict + '</div></div>' +
-    '<div class="hero-gauge"><div class="gauge"><i style="width:' + pct + '%"></i></div><div class="gauge-l"><span>You ' + f1(a.mean) + '</span><span>' + esc(opp) + ' ' + f1(b.mean) + '</span></div></div></div>' +
-    '<div class="hero-stats"><div class="hs"><b class="num">' + f1(D.me.points || 0) + ' vs ' + f1(D.opp.points || 0) + '</b><span>scored so far</span></div>' +
+    '<div class="hero-gauge"><div class="gauge"><i style="width:' + pct + '%"></i></div><div class="gauge-l"><span>Projected final · you ' + f1(a.mean) + '</span><span>' + esc(opp) + ' ' + f1(b.mean) + '</span></div></div></div>' +
+    '<div class="hero-stats"><div class="hs"><b class="num">' + f1(D.me.points || 0) + ' vs ' + f1(D.opp.points || 0) + '</b><span>actual score so far (Sleeper)</span></div>' +
     '<div class="hs"><b class="num">' + bankedN + ' of ' + infos.length + '</b><span>starters already banked (' + f1(banked) + ' pts)</span></div>' +
     '<div class="hs"><b class="num">' + left + '</b><span>starters with a pick still open</span></div></div>' +
     '<div class="todo"><h2>What to do now</h2>' + (shown.length ? '<ol>' + shown.map(function (x) { return '<li><span class="k ' + x.k + '">' + labels[x.k] + '</span><span class="t">' + x.t + '<small>' + x.s + '</small></span></li>'; }).join("") + '</ol>' + (more > 0 ? '<p class="hint" style="margin-top:6px">' + more + ' more in the decision calendar under "Full matchup table".</p>' : '') : '<p class="hint">Nothing to do right now. Every open pick is already on his best game.</p>') + '</div>' +
