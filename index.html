@@ -631,18 +631,20 @@ function renderHero(infos) {
   var myPts = D.me.points || 0, opPts = D.opp.points || 0;
   var anyOpen = infos.some(function (i) { return !UI.off[i.pid] && i.rows.some(function (r) { return r.avail; }); });
   if (!anyOpen && (myPts > 0 || opPts > 0)) {
-    var won = myPts > opPts, tie = myPts === opPts;
+    var fkey = "pw_final_" + D.league.league_id + "_" + D.week, fin = {};
+    try { fin = JSON.parse(lsGet(fkey) || "{}") || {}; } catch (e) { fin = {}; }
+    var ws = D.weekStart || "0000-00-00", total = 0, rowsH = "";
+    startersOf(D.me).forEach(function (pid) {
+      var q = D.dict[pid] || {}, gs = (D.logs[pid] || []).filter(function (x) { return x.date >= ws; });
+      var pp = D.me.players_points ? D.me.players_points[pid] : null, sel = fin[pid];
+      if (sel == null || !gs[sel]) { sel = -1; if (typeof pp === "number") gs.forEach(function (x, k) { if (sel < 0 || Math.abs(x.fp - pp) < Math.abs(gs[sel].fp - pp)) sel = k; }); }
+      if (sel >= 0 && gs[sel]) total += gs[sel].fp;
+      rowsH += '<tr><td style="padding:3px 0">' + esc(q.full_name || pid) + '</td><td>' + (gs.length ? gs.map(function (x, k) { return '<button type="button" class="btn" data-fin="' + pid + '|' + k + '" style="padding:2px 8px;margin:1px 3px 1px 0;font-size:12px' + (k === sel ? ';background:#101828;color:#fff' : '') + '">' + f1(x.fp) + '</button>'; }).join("") : '<span class="hint">no games found</span>') + '</td></tr>';
+    });
     el.innerHTML = '<div class="hero-top"><div><div class="hero-k">Week ' + D.week + ' · final · vs ' + esc(opp) + '</div>' +
-      '<div class="hero-h num">' + f1(myPts) + '<small>your actual score</small></div>' +
-      '<div class="hero-s">' + (tie ? 'Tied with ' : won ? 'You won against ' : 'You lost to ') + esc(opp) + ' ' + f1(opPts) + '. These are the points Sleeper recorded for the games you picked.</div></div></div>' +
-      '<div class="hero-stats"><div class="hs"><b class="num">' + f1(myPts) + ' vs ' + f1(opPts) + '</b><span>final score</span></div></div>' +
-      '<div class="todo"><h2>Check against Sleeper</h2><table style="width:100%;font-size:13px;border-collapse:collapse">' +
-      startersOf(D.me).map(function (pid) {
-        var q = D.dict[pid] || {}, pp = D.me.players_points ? D.me.players_points[pid] : null, ws = D.weekStart || "0000-00-00";
-        var gs = (D.logs[pid] || []).filter(function (x) { return x.date >= ws; }).map(function (x) { return f1(x.fp); }).join(" + ");
-        return '<tr><td>' + esc(q.full_name || pid) + '</td><td class="num">' + (typeof pp === "number" ? f1(pp) : "-") + '</td><td class="hint">games this week: ' + (gs || "none found") + '</td></tr>';
-      }).join("") + '<tr><td><b>Sum of players</b></td><td class="num"><b>' + f1(startersOf(D.me).reduce(function (t, pid) { var v = D.me.players_points ? D.me.players_points[pid] : 0; return t + (typeof v === "number" ? v : 0); }, 0)) + '</b></td><td class="hint">Sleeper team total: ' + f1(myPts) + '</td></tr></table>' +
-      '<p class="hint" style="margin-top:8px">If this total is not the score you see in Sleeper, send me a screenshot of both.</p></div>' +
+      '<div class="hero-h num">' + f1(total) + '<small>your score from the games you picked</small></div>' +
+      '<div class="hero-s">Sleeper\'s data feed says ' + f1(myPts) + ' vs ' + f1(opPts) + ' for ' + esc(opp) + ', but that feed does not always match the picks shown in the Sleeper app. Tap the game you actually picked for each player and the total updates.</div></div></div>' +
+      '<div class="todo"><h2>Your picks this week</h2><table style="width:100%;font-size:13px;border-collapse:collapse">' + rowsH + '</table></div>' +
       '<div class="todo"><h2>What to do now</h2><p class="hint">Nothing. All games this week are done. New picks open when Sleeper starts the next week.</p></div>';
     return;
   }
@@ -751,6 +753,8 @@ $("refresh").addEventListener("click", function () { load($("u").value); });
 document.addEventListener("click", function (e) {
   if (e.target.id === "clearAlerts" && D) { lsSet(alertKey(), "[]"); renderAlerts([]); return; }
   if (e.target.id === "heroUse") { $("useRec").click(); return; }
+  var fb = e.target.closest ? e.target.closest("[data-fin]") : null;
+  if (fb) { var pr = fb.getAttribute("data-fin").split("|"), fk = "pw_final_" + D.league.league_id + "_" + D.week, fo = {}; try { fo = JSON.parse(lsGet(fk) || "{}") || {}; } catch (e2) {} fo[pr[0]] = +pr[1]; lsSet(fk, JSON.stringify(fo)); renderHero(window.__infos || []); return; }
   if (e.target.id === "enableNotif") { try { Notification.requestPermission().then(function () { renderAlerts(); }); } catch (x) {} return; }
   var b = e.target.closest && e.target.closest(".game"); if (!b || b.disabled || !D) return;
   var i = window.__infos[+b.dataset.p], g = i.rows[+b.dataset.g];
