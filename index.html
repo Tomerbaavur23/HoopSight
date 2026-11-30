@@ -389,7 +389,7 @@ function load(uname, silent) {
     d.me = d.matchups.filter(function (x) { return x.roster_id === mine.roster_id; })[0] || null;
     d.opp = d.me ? d.matchups.filter(function (x) { return x.matchup_id === d.me.matchup_id && x.roster_id !== mine.roster_id; })[0] || null : null;
     var ws = null; d.sched.forEach(function (g) { if (String(g.week) === String(d.week) && (!ws || g.date < ws)) ws = g.date; }); d.weekStart = ws;
-    var prevOff = UI.off; D = d; d.inf = {};
+    var prevOff = UI.off; D = d; window.__D = d; d.inf = {};
     if (!silent) {
       UI.off = {}; UI.picks = {};
       try { UI.picks = JSON.parse(lsGet("pw_picks_" + d.league.league_id + "_" + d.week) || "{}") || {}; } catch (e) { UI.picks = {}; }
@@ -632,7 +632,7 @@ function renderHero(infos) {
   var anyOpen = infos.some(function (i) { return !UI.off[i.pid] && i.rows.some(function (r) { return r.avail; }); });
   if (!anyOpen && (myPts > 0 || opPts > 0)) {
     var fkey = "pw_final_" + D.league.league_id + "_" + D.week, fin = {};
-    try { fin = JSON.parse(lsGet(fkey) || "{}") || {}; } catch (e) { fin = {}; }
+    UI.fin = UI.fin || {}; try { fin = UI.fin[fkey] || JSON.parse(lsGet(fkey) || "{}") || {}; } catch (e) { fin = {}; } UI.fin[fkey] = fin;
     var ws = D.weekStart || "0000-00-00", total = 0, rowsH = "";
     startersOf(D.me).forEach(function (pid) {
       var q = D.dict[pid] || {}, gs = (D.logs[pid] || []).filter(function (x) { return x.date >= ws; });
@@ -687,7 +687,7 @@ function render() {
   D.inf = {};
   var infos = ids.map(infoOf);
   applyPlan(infos);
-  window.__infos = infos; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
+  window.__infos = infos; window.__rh = function () { renderHero(window.__infos); }; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
   html += '<h2 class="group"><span>Starters · pick a game for each</span><span>' + infos.length + ' players</span></h2><div class="grid" style="margin-bottom:20px">';
   infos.forEach(function (i, pi) {
     var maxp = Math.max.apply(null, i.rows.map(function (g) { return g.proj; }).concat([1]));
@@ -754,7 +754,7 @@ document.addEventListener("click", function (e) {
   if (e.target.id === "clearAlerts" && D) { lsSet(alertKey(), "[]"); renderAlerts([]); return; }
   if (e.target.id === "heroUse") { $("useRec").click(); return; }
   var fb = e.target.closest ? e.target.closest("[data-fin]") : null;
-  if (fb) { var pr = fb.getAttribute("data-fin").split("|"), fk = "pw_final_" + D.league.league_id + "_" + D.week, fo = {}; try { fo = JSON.parse(lsGet(fk) || "{}") || {}; } catch (e2) {} fo[pr[0]] = +pr[1]; lsSet(fk, JSON.stringify(fo)); renderHero(window.__infos || []); return; }
+  if (fb) { var pr = fb.getAttribute("data-fin").split("|"), fk = "pw_final_" + D.league.league_id + "_" + D.week; UI.fin = UI.fin || {}; var fo = UI.fin[fk] || (UI.fin[fk] = {}); fo[pr[0]] = +pr[1]; lsSet(fk, JSON.stringify(fo)); renderHero(window.__infos || []); return; }
   if (e.target.id === "enableNotif") { try { Notification.requestPermission().then(function () { renderAlerts(); }); } catch (x) {} return; }
   var b = e.target.closest && e.target.closest(".game"); if (!b || b.disabled || !D) return;
   var i = window.__infos[+b.dataset.p], g = i.rows[+b.dataset.g];
