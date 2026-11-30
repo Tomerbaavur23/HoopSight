@@ -216,6 +216,29 @@ details.more > summary { cursor: pointer; font-weight: 600; font-family: var(--f
 details.more[open] > summary { margin-bottom: 10px; }
 details.more > div { display: flex; flex-direction: column; gap: 20px; }
 @media (max-width: 760px) { .hero-h { font-size: 38px; } .hs b { font-size: 16px; } .hs span { font-size: 11px; } .hs { padding: 8px 9px; } }
+
+.fin-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
+.fin-side { min-width: 0; } .fin-side.r { text-align: right; }
+.fin-side .nm { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-side .sc { font-family: var(--font-display); font-size: 52px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; transition: color .2s; }
+.fin-side input { font: inherit; font-family: var(--font-display); font-size: 40px; font-weight: 700; width: 5.2ch; border: 0; border-bottom: 2px dashed var(--line); background: transparent; color: var(--ink); text-align: right; padding: 0; }
+.fin-badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.fin-badge.w { background: var(--ok-soft); color: var(--ok); } .fin-badge.l { background: var(--out-soft); color: var(--out); } .fin-badge.t { background: var(--watch-soft); color: var(--watch); }
+.fin-prog { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .fin-prog i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .3s; }
+.fin-note { color: var(--muted); font-size: 13px; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.pk { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
+.pk.done { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+.pk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.pk-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-name small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.pk-pts { font-family: var(--font-display); font-size: 24px; font-weight: 700; }
+.pk-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-g { flex: 1 1 0; min-width: 58px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; padding: 6px 4px; cursor: pointer; font: inherit; line-height: 1.2; transition: transform .1s, background .15s, border-color .15s; }
+.chip-g:hover { border-color: var(--accent); } .chip-g:active { transform: scale(.96); }
+.chip-g span { display: block; font-size: 11px; color: var(--muted); } .chip-g b { font-family: var(--font-display); font-size: 16px; }
+.chip-g.on { background: var(--accent); border-color: var(--accent); color: #fff; } .chip-g.on span { color: rgba(255,255,255,.85); }
+@media (max-width: 760px) { .fin-side .sc { font-size: 36px; } .fin-side input { font-size: 30px; } .fin-head { gap: 6px; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -631,21 +654,24 @@ function renderHero(infos) {
   var myPts = D.me.points || 0, opPts = D.opp.points || 0;
   var anyOpen = infos.some(function (i) { return !UI.off[i.pid] && i.rows.some(function (r) { return r.avail; }); });
   if (!anyOpen && (myPts > 0 || opPts > 0)) {
-    var fkey = "pw_final_" + D.league.league_id + "_" + D.week, fin = {};
+    var fkey = "pw_final_" + D.league.league_id + "_" + D.week, okey = "pw_finalopp_" + D.league.league_id + "_" + D.week, fin = {};
     UI.fin = UI.fin || {}; try { fin = UI.fin[fkey] || JSON.parse(lsGet(fkey) || "{}") || {}; } catch (e) { fin = {}; } UI.fin[fkey] = fin;
-    var ws = D.weekStart || "0000-00-00", total = 0, rowsH = "";
+    UI.finOpp = UI.finOpp || {}; var oppv = UI.finOpp[okey]; if (oppv == null) { var sv = parseFloat(lsGet(okey)); oppv = isNaN(sv) ? opPts : sv; }
+    var ws = D.weekStart || "0000-00-00", total = 0, cards = "", conf = 0, nP = 0;
     startersOf(D.me).forEach(function (pid) {
       var q = D.dict[pid] || {}, gs = (D.logs[pid] || []).filter(function (x) { return x.date >= ws; });
-      var pp = D.me.players_points ? D.me.players_points[pid] : null, sel = fin[pid];
-      if (sel == null || !gs[sel]) { sel = -1; if (typeof pp === "number") gs.forEach(function (x, k) { if (sel < 0 || Math.abs(x.fp - pp) < Math.abs(gs[sel].fp - pp)) sel = k; }); }
-      if (sel >= 0 && gs[sel]) total += gs[sel].fp;
-      rowsH += '<tr><td style="padding:3px 0">' + esc(q.full_name || pid) + '</td><td>' + (gs.length ? gs.map(function (x, k) { return '<button type="button" class="btn" data-fin="' + pid + '|' + k + '" style="padding:2px 8px;margin:1px 3px 1px 0;font-size:12px' + (k === sel ? ';background:#101828;color:#fff' : '') + '">' + f1(x.fp) + '</button>'; }).join("") : '<span class="hint">no games found</span>') + '</td></tr>';
+      var pp = D.me.players_points ? D.me.players_points[pid] : null, sel = fin[pid], did = sel != null && !!gs[sel]; nP++; if (did) conf++;
+      if (!did) { sel = -1; if (typeof pp === "number") gs.forEach(function (x, k) { if (sel < 0 || Math.abs(x.fp - pp) < Math.abs(gs[sel].fp - pp)) sel = k; }); }
+      var cur = sel >= 0 && gs[sel] ? gs[sel].fp : 0; total += cur;
+      cards += '<div class="pk' + (did ? ' done' : '') + '"><div class="pk-top"><div class="pk-name">' + esc(q.full_name || pid) + '<small>' + esc(q.team || "") + '</small></div><div class="pk-pts num">' + f1(cur) + '</div></div>' +
+        '<div class="pk-chips">' + (gs.length ? gs.map(function (x, k) { return '<button type="button" class="chip-g' + (k === sel ? ' on' : '') + '" data-fin="' + pid + '|' + k + '"><span>' + dow(x.date) + (x.opp ? ' · ' + esc(x.opp) : '') + '</span><b class="num">' + f1(x.fp) + '</b></button>'; }).join("") : '<span class="hint">no games found</span>') + '</div></div>';
     });
-    el.innerHTML = '<div class="hero-top"><div><div class="hero-k">Week ' + D.week + ' · final · vs ' + esc(opp) + '</div>' +
-      '<div class="hero-h num">' + f1(total) + '<small>your score from the games you picked</small></div>' +
-      '<div class="hero-s">Sleeper\'s data feed says ' + f1(myPts) + ' vs ' + f1(opPts) + ' for ' + esc(opp) + ', but that feed does not always match the picks shown in the Sleeper app. Tap the game you actually picked for each player and the total updates.</div></div></div>' +
-      '<div class="todo"><h2>Your picks this week</h2><table style="width:100%;font-size:13px;border-collapse:collapse">' + rowsH + '</table></div>' +
-      '<div class="todo"><h2>What to do now</h2><p class="hint">Nothing. All games this week are done. New picks open when Sleeper starts the next week.</p></div>';
+    var diff = total - oppv, bc = Math.abs(diff) < 0.05 ? "t" : diff > 0 ? "w" : "l", bt = bc === "t" ? "Tie" : bc === "w" ? "Won by " + f1(diff) : "Lost by " + f1(-diff);
+    el.innerHTML = '<div class="hero-k">Week ' + D.week + ' · final</div>' +
+      '<div class="fin-head"><div class="fin-side"><div class="nm">You</div><div class="sc num">' + f1(total) + '</div></div><span class="fin-badge ' + bc + '">' + bt + '</span>' +
+      '<div class="fin-side r"><div class="nm">' + esc(opp) + '</div><input id="finOpp" class="num" inputmode="decimal" value="' + f1(oppv) + '" aria-label="Opponent final score"></div></div>' +
+      '<div><div class="fin-prog"><i style="width:' + Math.round(conf / Math.max(1, nP) * 100) + '%"></i></div><p class="fin-note" style="margin-top:6px">' + conf + ' of ' + nP + ' picks confirmed by you. Tap the game you picked for each player; unconfirmed ones use Sleeper\'s data feed, which can be wrong. You can also type your opponent\'s real score above.</p></div>' +
+      '<div class="pk-grid">' + cards + '</div>';
     return;
   }
   var banked = 0, bankedN = 0, left = 0;
@@ -750,6 +776,9 @@ function savePicks() { lsSet("pw_picks_" + D.league.league_id + "_" + D.week, JS
 /* ---------- events ---------- */
 $("loginForm").addEventListener("submit", function (e) { e.preventDefault(); load($("u").value); });
 $("refresh").addEventListener("click", function () { load($("u").value); });
+document.addEventListener("change", function (e) {
+  if (e.target.id === "finOpp" && D) { var k = "pw_finalopp_" + D.league.league_id + "_" + D.week, v = parseFloat(String(e.target.value).replace(",", ".")); if (!isNaN(v)) { UI.finOpp = UI.finOpp || {}; UI.finOpp[k] = v; lsSet(k, String(v)); } renderHero(window.__infos || []); }
+});
 document.addEventListener("click", function (e) {
   if (e.target.id === "clearAlerts" && D) { lsSet(alertKey(), "[]"); renderAlerts([]); return; }
   if (e.target.id === "heroUse") { $("useRec").click(); return; }
