@@ -185,6 +185,37 @@ table.mu input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); 
 .timing .k.wait { color: var(--ok); background: var(--ok-soft); }
 .lockednote { font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); font-weight: 600; margin: 0; }
 .game .risk { font-size: 11px; color: var(--muted); }
+
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 20px; }
+.hero-k { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.hero-h { font-family: var(--font-display); font-size: 46px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.hero-h small { font-family: var(--font-body); font-size: 16px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 8px; }
+.hero-s { color: var(--muted); max-width: 52ch; }
+.hero-gauge { flex: 1 1 220px; max-width: 360px; }
+.gauge { height: 12px; border-radius: 6px; background: var(--out-soft); overflow: hidden; position: relative; }
+.gauge i { display: block; height: 100%; background: var(--ok); border-radius: 6px; }
+.gauge-l { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hs { background: var(--bg); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.hs b { display: block; font-family: var(--font-display); font-size: 22px; }
+.hs span { font-size: 12px; color: var(--muted); }
+.todo h2 { font-size: 15px; margin-bottom: 6px; }
+.todo ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.todo li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.todo .k { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-top: 2px; }
+.k.now { color: var(--accent); background: var(--accent-soft); }
+.k.swap { color: #fff; background: var(--accent); }
+.k.chk { color: var(--watch); background: var(--watch-soft); }
+.k.wt { color: var(--ok); background: var(--ok-soft); }
+.todo .t { min-width: 0; }
+.todo .t small { display: block; color: var(--muted); font-size: 13px; }
+.hero-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+details.more { background: transparent; }
+details.more > summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); padding: 8px 2px; color: var(--muted); }
+details.more[open] > summary { margin-bottom: 10px; }
+details.more > div { display: flex; flex-direction: column; gap: 20px; }
+@media (max-width: 760px) { .hero-h { font-size: 38px; } .hs b { font-size: 16px; } .hs span { font-size: 11px; } .hs { padding: 8px 9px; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -203,8 +234,10 @@ table.mu input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); 
   <p class="status" id="status" aria-live="polite"></p>
 
   <div id="app" hidden>
+    <section class="hero" id="hero" aria-live="polite"></section>
     <section class="alerts" id="alerts" aria-live="polite" hidden></section>
-    <section class="tonight" id="tonight" aria-live="polite"></section>
+    <section class="tonight" id="tonight" aria-live="polite" hidden></section>
+    <details class="more" id="more"><summary>Full matchup table, decision calendar and numbers</summary><div>
     <section class="matchup" id="matchup" aria-label="Matchup"></section>
     <section class="timing" id="timing" aria-label="Decision calendar"></section>
 
@@ -217,7 +250,7 @@ table.mu input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); 
       <button class="btn" id="useRec" type="button">Use all recommended picks</button>
       <button class="btn ghost" id="clearPicks" type="button">Clear my picks</button>
       <span class="hint">Tap a game to mark it as your pick. Picks stay in this browser only.</span>
-    </div>
+    </div></div></details>
 
     <details class="settings">
       <summary>Model settings</summary>
@@ -578,6 +611,54 @@ function renderAlerts(list) {
     (list.length ? '<ul>' + list.slice(0, 8).map(function (a) { return '<li>' + esc(a.m) + '<span class="t">' + esc(a.t) + '</span></li>'; }).join("") + '</ul>' : '<p class="hint" style="margin:6px 0 0">No changes yet. A changed injury tag or a moved recommendation will show here.</p>') +
     '<div class="row">' + (list.length ? '<button class="btn ghost" type="button" id="clearAlerts">Clear</button>' : '') + (canNotify ? '<button class="btn ghost" type="button" id="enableNotif">Turn on browser notifications</button>' : '') + '</div>';
 }
+
+/* ---------- the opening card: one number, one verdict, a short to-do list ---------- */
+function oppNameOf() {
+  var n = "your opponent"; if (!D.opp) return n;
+  var r = D.rosters.filter(function (x) { return x.roster_id === D.opp.roster_id; })[0];
+  if (r) { var u = (D.users || []).filter(function (z) { return z.user_id === r.owner_id; })[0]; if (u) n = u.display_name || u.username || n; }
+  return n;
+}
+function renderHero(infos) {
+  var el = $("hero");
+  if (!D.me || !D.opp) { el.innerHTML = '<div class="hero-k">Week ' + D.week + '</div><div class="hero-s">No opponent found for this week yet. Try again after Sleeper starts the week.</div>'; return; }
+  var a = sideStats(startersOf(D.me), D.me, true), b = sideStats(startersOf(D.opp), D.opp, false);
+  var sdv = Math.sqrt(a.vr + b.vr), p = sdv > 0 ? phi((a.mean - b.mean) / sdv) : 0.5, pct = Math.round(p * 100), opp = oppNameOf(), today = todayET();
+  var verdict = pct >= 80 ? "Strong favorite. Protect the lead: steady picks, no gambles." :
+    pct >= 60 ? "Favorite. Small edge, so avoid players who might sit." :
+    pct >= 45 ? "Toss-up. Injury news and pick timing can decide this one." :
+    pct >= 25 ? "Underdog. Some higher-ceiling picks make sense." : "Big underdog. You need high-ceiling games.";
+  var banked = 0, bankedN = 0, left = 0;
+  infos.forEach(function (i) { if (UI.off[i.pid]) return; if (i.locked != null) { banked += i.locked; bankedN++; } else if (i.rec) left++; });
+  var acts = [];
+  infos.forEach(function (i) {
+    if (UI.off[i.pid] || i.locked != null) return;
+    if (i.out) { acts.push({ pri: 2, k: "chk", t: "<b>" + esc(i.name) + "</b> is out", s: "Keep his last game of the week selected in case he returns." }); return; }
+    if (!i.rec) return;
+    var av = i.rows.filter(function (r) { return r.avail; }); if (!av.length) return;
+    var top = av.reduce(function (x, r) { return r.val > x.val ? r : x; }, av[0]);
+    var viable = av.filter(function (r) { return r.val >= top.val - 1.5; }), dl = viable[0].date, lockNow = i.rec.date === dl;
+    if (i.recAlt) acts.push({ pri: 1, k: "swap", t: "<b>" + esc(i.name) + "</b>: choose " + esc(gl(i.rec)), s: "Instead of " + esc(gl(i.recAlt)) + ". A " + i.recKind + " choice for this week's matchup." });
+    else if (lockNow && dl === today) acts.push({ pri: 0, k: "now", t: "<b>" + esc(i.name) + "</b>: set " + esc(gl(i.rec)) + " before tip-off today", s: "It is his best game still open, and it starts today." });
+    else if (!lockNow) acts.push({ pri: 3, d: dl, k: "wt", t: "<b>" + esc(i.name) + "</b>: wait until " + dow(dl) + " " + md(dl), s: "Best game is " + esc(gl(i.rec)) + ". If he is listed questionable before " + dow(dl) + ", move to the later game." });
+    else acts.push({ pri: 3, d: dl, k: "now", t: "<b>" + esc(i.name) + "</b>: set " + esc(gl(i.rec)) + " before " + dow(dl) + " " + md(dl), s: "His first game worth considering is also his best." });
+    if (i.st[0] === "watch") acts.push({ pri: 2, k: "chk", t: "<b>" + esc(i.name) + "</b>: " + esc(i.inj || "injury tag"), s: "Check the injury report before tip-off." });
+  });
+  acts.sort(function (x, y) { return x.pri - y.pri || ((x.d || "") < (y.d || "") ? -1 : 1); });
+  var shown = acts.slice(0, 6), more = acts.length - shown.length;
+  var labels = { now: "Do now", swap: "Switch", chk: "Check", wt: "Wait" };
+  var planLine = D.plan && UI.strat ? (D.plan.changed.length ? "The matchup plan lifts your odds from " + Math.round(D.plan.wpBase * 100) + "% to " + Math.round(D.plan.wpPlan * 100) + "% compared with just taking the top projections." : "Taking the top projection for each player is already the best plan for this matchup.") : "";
+  var setN = infos.filter(function (i) { return UI.picks[i.pid]; }).length;
+  el.innerHTML =
+    '<div class="hero-top"><div><div class="hero-k">Week ' + D.week + ' · vs ' + esc(opp) + '</div>' +
+    '<div class="hero-h num">' + pct + '%<small>chance to win</small></div><div class="hero-s">' + verdict + '</div></div>' +
+    '<div class="hero-gauge"><div class="gauge"><i style="width:' + pct + '%"></i></div><div class="gauge-l"><span>You ' + f1(a.mean) + '</span><span>' + esc(opp) + ' ' + f1(b.mean) + '</span></div></div></div>' +
+    '<div class="hero-stats"><div class="hs"><b class="num">' + f1(D.me.points || 0) + ' vs ' + f1(D.opp.points || 0) + '</b><span>scored so far</span></div>' +
+    '<div class="hs"><b class="num">' + bankedN + ' of ' + infos.length + '</b><span>starters already banked (' + f1(banked) + ' pts)</span></div>' +
+    '<div class="hs"><b class="num">' + left + '</b><span>starters with a pick still open</span></div></div>' +
+    '<div class="todo"><h2>What to do now</h2>' + (shown.length ? '<ol>' + shown.map(function (x) { return '<li><span class="k ' + x.k + '">' + labels[x.k] + '</span><span class="t">' + x.t + '<small>' + x.s + '</small></span></li>'; }).join("") + '</ol>' + (more > 0 ? '<p class="hint" style="margin-top:6px">' + more + ' more in the decision calendar under "Full matchup table".</p>' : '') : '<p class="hint">Nothing to do right now. Every open pick is already on his best game.</p>') + '</div>' +
+    '<div class="hero-foot"><span class="hint">' + planLine + '</span><span><button class="btn" id="heroUse" type="button">Use recommended picks' + (setN ? " (" + setN + " set)" : "") + '</button></span></div>';
+}
 function render() {
   $("leagueName").textContent = D.league.name;
   $("weekpill").textContent = "Week " + D.week;
@@ -619,7 +700,7 @@ function render() {
   var bench = (D.myRoster.players || []).filter(function (p) { return ids.indexOf(p) < 0; });
   if (bench.length) html += '<details class="benchbox"><summary>Bench and injured slot · ' + bench.length + ' players · no picks needed</summary><p class="hint">' + bench.map(function (p) { var q = D.dict[p] || {}; return esc((q.full_name || p) + " (" + (q.team || "?") + ")" + (q.injury_status ? " – " + q.injury_status : "")); }).join(" · ") + '</p></details>';
   $("groups").innerHTML = html;
-  renderMatchup(); renderTiming(infos); summary(); tonight();
+  renderMatchup(); renderTiming(infos); summary(); tonight(); renderHero(infos);
 }
 function summary() {
   var rec = 0, mine = 0, set = 0, n = 0;
@@ -633,6 +714,7 @@ function summary() {
   $("sumDiff").textContent = set === n && n ? ((mine - rec >= 0 ? "+" : "") + f1(mine - rec)) : "–";
 }
 function tonight() {
+  $("tonight").hidden = true; return;
   var today = todayET(), infos = window.__infos || [];
   var playing = infos.filter(function (i) { return i.rows.some(function (g) { return g.date === today && g.avail; }); });
   var lock = infos.filter(function (i) { return !i.out && i.locked == null && i.rec && i.rec.date === today; });
@@ -650,6 +732,7 @@ $("loginForm").addEventListener("submit", function (e) { e.preventDefault(); loa
 $("refresh").addEventListener("click", function () { load($("u").value); });
 document.addEventListener("click", function (e) {
   if (e.target.id === "clearAlerts" && D) { lsSet(alertKey(), "[]"); renderAlerts([]); return; }
+  if (e.target.id === "heroUse") { $("useRec").click(); return; }
   if (e.target.id === "enableNotif") { try { Notification.requestPermission().then(function () { renderAlerts(); }); } catch (x) {} return; }
   var b = e.target.closest && e.target.closest(".game"); if (!b || b.disabled || !D) return;
   var i = window.__infos[+b.dataset.p], g = i.rows[+b.dataset.g];
