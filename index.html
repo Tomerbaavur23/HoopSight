@@ -252,6 +252,38 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
 .bd-w small { font-size: 11px; color: var(--muted); }
 .bd-empty { display: flex; gap: 8px; align-items: center; }
 .bd-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); } .bd-dot.now { border-color: var(--accent); background: var(--accent-soft); }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+.tab { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.tab:hover { color: var(--ink); } .tab.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.pane { display: flex; flex-direction: column; gap: 12px; }
+.card2 { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.card2 h2 { font-size: 15px; margin: 0 0 4px; } .card2 .sub { color: var(--muted); font-size: 13px; }
+.tr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .tr-cols { grid-template-columns: 1fr; } }
+.tr-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 420px; overflow: auto; padding-right: 2px; }
+.pl { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font: inherit; color: var(--ink); border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; cursor: pointer; transition: border-color .15s, background .15s; }
+.pl:hover { border-color: var(--accent); }
+.pl.on { border-color: var(--accent); background: var(--accent-soft); }
+.pl .n { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl .n small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.pl .v { font-family: var(--font-display); font-weight: 700; white-space: nowrap; } .pl .v small { color: var(--muted); font-weight: 500; font-family: var(--font-body); font-size: 11px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ok); } .dot.w { background: var(--watch); } .dot.o { background: var(--out); }
+.verdict { display: flex; flex-direction: column; gap: 10px; }
+.v-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.v-big { font-family: var(--font-display); font-size: 44px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+.v-big.up { color: var(--ok); } .v-big.down { color: var(--out); }
+.why-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; } .why-list li { color: var(--ink); }
+.why-list li small { color: var(--muted); }
+.lu { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.lu div { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12px; background: var(--bg); } .lu div b { display: block; font-size: 13px; }
+.lu div.in { border-color: var(--ok); background: var(--ok-soft); } .lu div.out { border-color: var(--out); background: var(--out-soft); }
+.fa-card { display: flex; flex-direction: column; gap: 8px; }
+.fa-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fa-name { font-weight: 700; font-size: 17px; } .fa-name small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.fa-gain { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--ok); }
+.fa-drop { font-size: 13px; color: var(--muted); } .fa-drop b { color: var(--ink); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; } .seg button { font: inherit; border: 0; background: var(--surface); color: var(--muted); padding: 5px 12px; cursor: pointer; } .seg button.on { background: var(--ink); color: var(--surface); }
+select.sel { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -270,6 +302,8 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
   <p class="status" id="status" aria-live="polite"></p>
 
   <div id="app" hidden>
+    <nav class="tabs" id="tabs" aria-label="Sections"><button type="button" class="tab on" data-tab="week">This week</button><button type="button" class="tab" data-tab="trade">Trade checker</button><button type="button" class="tab" data-tab="fa">Free agents</button></nav>
+    <div id="tab-week">
     <section class="hero" id="hero" aria-live="polite"></section>
     <section class="board" id="board"></section>
     <section class="alerts" id="alerts" aria-live="polite" hidden></section>
@@ -312,6 +346,9 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
     </details>
 
     <div id="groups"></div>
+    </div>
+    <div id="tab-trade" hidden></div>
+    <div id="tab-fa" hidden></div>
   </div>
 
   <footer class="foot">
@@ -757,6 +794,147 @@ function renderBoard() {
     '<div class="bd-weeks">' + rows.map(function (r) { var h = Math.max(6, Math.round(Math.abs(r.diff) / mx * 64)), c = Math.abs(r.diff) < 0.05 ? 'flat' : r.diff > 0 ? 'up' : 'down'; return '<div class="bd-w" title="Week ' + r.w + ': ' + (r.diff >= 0 ? '+' : '−') + f1(Math.abs(r.diff)) + ' pts"><div class="bd-bar ' + c + '" style="height:' + h + 'px"></div><small>W' + r.w + '</small></div>'; }).join("") + '</div>' +
     '<p class="sub">Green means following the advice would have scored more than the default. Early weeks are a small sample, so read this as a trend, not proof.</p>';
 }
+
+/* ---------- value model, lineup optimizer, trade checker and free agents ---------- */
+var SLOTS_DEFAULT = ["PG", "SG", "G", "SF", "PF", "F", "C", "UTIL", "UTIL"];
+function slotsOf() { var rp = (D.league && D.league.roster_positions) || SLOTS_DEFAULT, s = rp.filter(function (x) { return x !== "BN" && x !== "IR" && x !== "TAXI"; }); return s.length ? s : SLOTS_DEFAULT; }
+function spotsMax() { var rp = (D.league && D.league.roster_positions); return rp && rp.length ? rp.length : 15; }
+function posOf(pid) { var p = D.dict[pid] || {}; return (p.fantasy_positions && p.fantasy_positions.length) ? p.fantasy_positions : (p.position ? [p.position] : []); }
+function elig(slot, pos) {
+  function has(a) { return pos.some(function (x) { return a.indexOf(x) >= 0; }); }
+  if (slot === "G") return has(["PG", "SG"]); if (slot === "F") return has(["SF", "PF"]);
+  if (["PG", "SG", "SF", "PF", "C"].indexOf(slot) >= 0) return pos.indexOf(slot) >= 0;
+  return true;
+}
+function nm(pid) { var p = D.dict[pid] || {}; return p.full_name || ((p.first_name || "") + " " + (p.last_name || "")).trim() || String(pid); }
+function gamesWeek() { var live = D.sched.some(function (g) { return String(g.week) === String(D.week) && g.status === "pre_game"; }); return live ? D.week : D.week + 1; }
+function gamesOf(team) { var w = gamesWeek(); return D.sched.filter(function (g) { return String(g.week) === String(w) && (g.home.team === team || g.away.team === team); }).length; }
+/* value = what the player is worth to your lineup in one week: 60% season average + 40% last 5 games, reduced by injury and missed-game risk */
+function valueOf(pid) {
+  D.vc = D.vc || {}; if (D.vc[pid]) return D.vc[pid];
+  var pl = D.dict[pid] || {}, L = D.logs[pid] || [], fps = L.map(function (x) { return x.fp; }), mins = L.map(function (x) { return x.min; }), n = fps.length;
+  var season = baseOf(pid), last = fps.slice(-5), l5 = last.length >= 3 ? mean(last) : null, skill = l5 == null ? season : 0.6 * season + 0.4 * l5;
+  var mr = missRate(pid, pl.team), rate = typeof mr === "number" ? mr : (mr && mr.rate) || LGMISS;
+  var av = 1 - Math.min(0.5, rate * 0.5), inj = pl.injury_status || "", longOut = false;
+  if (inj === "Out") { longOut = isLongOut(pid); av *= longOut ? 0.25 : 0.85; } else if (inj) av *= 0.95;
+  var m5 = mins.slice(-5), res = { pid: pid, name: nm(pid), team: pl.team || "FA", pos: posOf(pid), n: n, season: season, l5: l5, trend: l5 == null ? 0 : l5 - season, v: skill * av, av: av, inj: inj, longOut: longOut, minAll: mins.length ? mean(mins) : 0, min5: m5.length >= 3 ? mean(m5) : null, games: gamesOf(pl.team) };
+  return (D.vc[pid] = res);
+}
+function lineup(pids) {
+  var cand = pids.map(function (p) { var v = valueOf(p); return { pid: p, v: v.v, pos: v.pos }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 12);
+  var dp = new Map(); dp.set(0, { v: 0, path: [] });
+  slotsOf().forEach(function (sl) {
+    var nx = new Map();
+    dp.forEach(function (st, mask) {
+      cand.forEach(function (c, j) {
+        if ((mask & (1 << j)) || !elig(sl, c.pos)) return;
+        var m2 = mask | (1 << j), nv = st.v + c.v, cur = nx.get(m2);
+        if (!cur || nv > cur.v) nx.set(m2, { v: nv, path: st.path.concat([[sl, c.pid]]) });
+      });
+      var c0 = nx.get(mask); if (!c0 || st.v > c0.v) nx.set(mask, { v: st.v, path: st.path.concat([[sl, null]]) });
+    });
+    dp = nx;
+  });
+  var best = null; dp.forEach(function (st) { if (!best || st.v > best.v) best = st; });
+  return { total: best.v, picks: best.path };
+}
+function rosteredSet() { var o = {}; D.rosters.forEach(function (r) { (r.players || []).forEach(function (p) { o[p] = 1; }); }); return o; }
+function freeAgents() {
+  if (D.faList) return D.faList; var ro = rosteredSet(), out = [];
+  Object.keys(D.dict).forEach(function (pid) {
+    var p = D.dict[pid]; if (ro[pid] || !p || !p.team || p.active === false || p.status === "Inactive") return;
+    if ((D.logs[pid] || []).length < 3) return; var v = valueOf(pid); if (v.longOut) return; out.push(v);
+  });
+  out.sort(function (a, b) { return b.v - a.v; }); return (D.faList = out);
+}
+function teamLabel(r) { var u = D.users.filter(function (x) { return x.user_id === r.owner_id; })[0] || {}; return (u.metadata && u.metadata.team_name) || u.display_name || ("Team " + r.roster_id); }
+function formLine(v) { var t = []; t.push("averages " + f1(v.season) + " fantasy pts over " + v.n + " games"); if (v.l5 != null) t.push("last 5 games: " + f1(v.l5) + (Math.abs(v.trend) >= 1 ? (v.trend > 0 ? " (up " : " (down ") + f1(Math.abs(v.trend)) + ")" : "")); return t.join("; "); }
+function riskLine(v) { var r = []; if (v.inj) r.push(v.longOut ? "listed Out and has missed recent games" : "listed " + v.inj + ", check the injury report"); if (v.n < 5) r.push("only " + v.n + " games so far, so the numbers are shaky"); if (v.min5 != null && v.min5 - v.minAll >= 3) r.push("minutes are up lately (" + Math.round(v.min5) + " vs " + Math.round(v.minAll) + ")"); if (v.min5 != null && v.minAll - v.min5 >= 3) r.push("minutes are down lately (" + Math.round(v.min5) + " vs " + Math.round(v.minAll) + ")"); return r; }
+function dotOf(v) { return v.inj === "Out" ? "o" : v.inj ? "w" : ""; }
+
+function addBestFA(list) {
+  if (list.length >= spotsMax()) return { list: list, extra: null };
+  var bt = lineup(list).total, bf = null;
+  freeAgents().slice(0, 8).forEach(function (f) { var t = lineup(list.concat([f.pid])).total; if (t > bt + 0.05 && (!bf || t > bf.t)) bf = { f: f, t: t }; });
+  return bf ? { list: list.concat([bf.f.pid]), extra: bf.f } : { list: list, extra: null };
+}
+function evalTeam(roster, give, get) {
+  var base = roster.slice(), b0 = addBestFA(base), before = lineup(b0.list), after = base.filter(function (p) { return give.indexOf(p) < 0; }).concat(get), max = spotsMax(), dropped = [];
+  while (after.length > max) {
+    var inL = {}; lineup(after).picks.forEach(function (x) { if (x[1]) inL[x[1]] = 1; });
+    var pool = after.filter(function (p) { return !inL[p] && get.indexOf(p) < 0; }); if (!pool.length) pool = after.filter(function (p) { return !inL[p]; }); if (!pool.length) break;
+    pool.sort(function (a, b) { return valueOf(a).v - valueOf(b).v; }); var d = pool[0]; dropped.push(d); after = after.filter(function (p) { return p !== d; });
+  }
+  var a1 = addBestFA(after), extra = (a1.extra && !b0.extra) ? a1.extra : null, res = lineup(a1.list);
+  return { before: before, after: res, dropped: dropped, extra: extra, delta: res.total - before.total };
+}
+function renderTrade() {
+  var el = $("tab-trade"); if (!D) return;
+  var T = UI.tr = UI.tr || { partner: null, give: {}, get: {} };
+  var others = D.rosters.filter(function (r) { return r.roster_id !== D.myRoster.roster_id; });
+  if (!T.partner || !others.some(function (r) { return String(r.roster_id) === String(T.partner); })) { T.partner = others[0] ? others[0].roster_id : null; T.give = {}; T.get = {}; }
+  var pr = others.filter(function (r) { return String(r.roster_id) === String(T.partner); })[0];
+  function list(pids, key) {
+    return pids.map(valueOf).sort(function (a, b) { return b.v - a.v; }).map(function (v) {
+      return '<button type="button" class="pl' + (T[key][v.pid] ? ' on' : '') + '" data-tr="' + key + '|' + v.pid + '"><span class="n"><span class="dot ' + dotOf(v) + '"></span>' + esc(v.name) + '<small>' + esc(v.pos.join("/")) + ' · ' + esc(v.team) + '</small></span><span class="v">' + f1(v.v) + '<small> /wk</small></span></button>';
+    }).join("");
+  }
+  var give = Object.keys(T.give).filter(function (k) { return T.give[k]; }), get = Object.keys(T.get).filter(function (k) { return T.get[k]; });
+  var h = '<div class="pane"><div class="card2"><h2>Trade checker</h2><p class="sub">Pick the team you are talking to, tap the players you would give and get. The number next to each player is his value to your lineup in one week, in your league\'s scoring.</p>' +
+    '<p style="margin-top:10px"><select class="sel" id="trPartner" aria-label="Trade partner">' + others.map(function (r) { return '<option value="' + r.roster_id + '"' + (String(r.roster_id) === String(T.partner) ? ' selected' : '') + '>' + esc(teamLabel(r)) + '</option>'; }).join("") + '</select></p>' +
+    '<div class="tr-cols"><div><b>You give</b><div class="tr-list">' + list(D.myRoster.players || [], "give") + '</div></div><div><b>You get</b><div class="tr-list">' + (pr ? list(pr.players || [], "get") : "") + '</div></div></div></div>';
+  if (!give.length || !get.length) { h += '<div class="card2"><p class="sub">Choose at least one player on each side to see the verdict.</p></div></div>'; el.innerHTML = h; return; }
+  var me = evalTeam(D.myRoster.players || [], give, get), them = evalTeam(pr.players || [], get, give), d = me.delta;
+  var verdict = d >= 1.5 ? ["w", "Good for you"] : d <= -1.5 ? ["l", "Bad for you"] : ["t", "Close call"];
+  var why = [], gv = give.map(valueOf), gt = get.map(valueOf);
+  var inB = {}, inA = {}; me.before.picks.forEach(function (x) { if (x[1]) inB[x[1]] = x[0]; }); me.after.picks.forEach(function (x) { if (x[1]) inA[x[1]] = x[0]; });
+  why.push("Your starting lineup goes from <b>" + f1(me.before.total) + "</b> to <b>" + f1(me.after.total) + "</b> value per week (" + (d >= 0 ? "+" : "−") + f1(Math.abs(d)) + ").");
+  gt.forEach(function (v) { why.push("<b>" + esc(v.name) + "</b> " + (inA[v.pid] ? "would start for you (" + inA[v.pid] + ")" : "would sit on your bench") + ": " + formLine(v) + ". Plays " + v.games + " game" + (v.games === 1 ? "" : "s") + " this week." + (riskLine(v).length ? " <small>Watch: " + esc(riskLine(v).join("; ")) + ".</small>" : "")); });
+  gv.forEach(function (v) { if (inB[v.pid]) why.push("You lose <b>" + esc(v.name) + "</b>, who is in your lineup now: " + formLine(v) + "."); else why.push("<b>" + esc(v.name) + "</b> is on your bench today, so giving him up costs little."); });
+  if (me.extra) why.push("This trade frees a roster spot. The best free agent for that spot, <b>" + esc(me.extra.name) + "</b>, is already counted in the number above.");
+  if (me.dropped.length) why.push("Your roster would be over the limit, so you would drop <b>" + me.dropped.map(function (p) { return esc(nm(p)); }).join(", ") + "</b>.");
+  var td = them.delta; why.push("For <b>" + esc(teamLabel(pr)) + "</b> the same math gives " + (td >= 0 ? "+" : "−") + f1(Math.abs(td)) + " per week, so " + (td >= 1 ? "they have a reason to say yes." : td <= -1.5 ? "they are unlikely to accept as is." : "it is a fair swap for them."));
+  function lu(r, other) { return '<div class="lu">' + r.after.picks.filter(function (x) { return x[1]; }).map(function (x) { var isNew = other && !other[x[1]]; return '<div class="' + (isNew ? 'in' : '') + '"><span>' + x[0] + '</span><b>' + esc(nm(x[1])) + '</b></div>'; }).join("") + '</div>'; }
+  h += '<div class="card2 verdict"><div class="v-top"><div class="v-big num ' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '−') + f1(Math.abs(d)) + '</div><span class="fin-badge ' + verdict[0] + '">' + verdict[1] + '</span><span class="sub">points per week for your starting lineup</span></div>' +
+    '<ul class="why-list">' + why.map(function (x) { return '<li>' + x + '</li>'; }).join("") + '</ul>' +
+    '<div><b style="font-size:13px">Your lineup after the trade</b><div style="margin-top:6px">' + lu(me, inB) + '</div></div>' +
+    '<p class="sub">Value = 60% season average + 40% last five games, lowered for injuries and games missed. It does not know schedules, rest days or what you need at a position, so treat anything under about 1.5 as a coin flip.</p></div></div>';
+  el.innerHTML = h;
+}
+function renderFA() {
+  var el = $("tab-fa"); if (!D) return;
+  var F = UI.fa = UI.fa || { pos: "ALL", more: false };
+  if (!D.faRes) {
+    var mine = D.myRoster.players || [], base = lineup(mine).total, drops = mine.slice().sort(function (a, b) { return valueOf(a).v - valueOf(b).v; }).slice(0, 8), res = [];
+    var open = spotsMax() - mine.length;
+    freeAgents().slice(0, 30).forEach(function (f) {
+      var best = null;
+      if (open > 0) { var t0 = lineup(mine.concat([f.pid])).total; best = { drop: null, gain: t0 - base }; }
+      drops.forEach(function (d) { var t = lineup(mine.filter(function (p) { return p !== d; }).concat([f.pid])).total - base; if (!best || t > best.gain + 1e-9) best = { drop: d, gain: t }; });
+      res.push({ f: f, drop: best.drop, gain: best.gain });
+    });
+    res.sort(function (a, b) { return b.gain - a.gain || b.f.v - a.f.v; }); D.faRes = res;
+  }
+  var all = D.faRes.filter(function (r) { return F.pos === "ALL" || r.f.pos.some(function (x) { return F.pos === "G" ? (x === "PG" || x === "SG") : F.pos === "F" ? (x === "SF" || x === "PF") : x === "C"; }); });
+  var good = all.filter(function (r) { return r.gain >= 0.5; }), shown = F.more ? good.slice(0, 15) : good.slice(0, 5);
+  var h = '<div class="pane"><div class="card2"><h2>Free agents worth picking up</h2><p class="sub">Players nobody in your league owns, ranked by how much they would improve your starting lineup per week if you added them and dropped the best player to cut. Check your league\'s waiver rules, a claim may not go through at once.</p>' +
+    '<p style="margin-top:10px"><span class="seg" role="group" aria-label="Position">' + ["ALL", "G", "F", "C"].map(function (p) { return '<button type="button" data-fapos="' + p + '" class="' + (F.pos === p ? 'on' : '') + '">' + (p === "ALL" ? "All" : p) + '</button>'; }).join("") + '</span></p></div>';
+  if (!shown.length) h += '<div class="card2"><p class="sub">Nobody on the market would clearly improve your lineup right now. That means your roster is solid at this position filter.</p></div>';
+  shown.forEach(function (r) {
+    var v = r.f, fl = formLine(v), why = [fl.charAt(0).toUpperCase() + fl.slice(1) + "."]; why.push("Plays " + v.games + " game" + (v.games === 1 ? "" : "s") + " " + (gamesWeek() === D.week ? "this week" : "next week") + ".");
+    var rk = riskLine(v); var dv = r.drop ? valueOf(r.drop) : null;
+    h += '<div class="card2 fa-card"><div class="fa-head"><div class="fa-name"><span class="dot ' + dotOf(v) + '"></span>' + esc(v.name) + '<small>' + esc(v.pos.join("/")) + ' · ' + esc(v.team) + '</small></div><div class="fa-gain num">+' + f1(r.gain) + '<small style="font-size:12px;color:var(--muted);font-family:var(--font-body);font-weight:500"> pts/week</small></div></div>' +
+      '<div class="fa-drop">' + (dv ? 'Add him and drop <b>' + esc(dv.name) + '</b> (' + f1(dv.v) + ' value)' : 'You have an open roster spot, no drop needed') + '</div>' +
+      '<ul class="why-list">' + why.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + (rk.length ? '<li><small>Watch: ' + esc(rk.join("; ")) + '.</small></li>' : '') + '</ul></div>';
+  });
+  if (good.length > 5 && !F.more) h += '<button type="button" class="btn ghost" data-famore="1">Show more</button>';
+  h += '</div>'; el.innerHTML = h;
+}
+function showTab(t) {
+  UI.tab = t; ["week", "trade", "fa"].forEach(function (x) { var n = $("tab-" + x); if (n) n.hidden = x !== t; });
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs .tab"), function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === t); });
+  if (!D) return; if (t === "trade") renderTrade(); if (t === "fa") renderFA();
+}
 function render() {
   $("leagueName").textContent = D.league.name;
   $("weekpill").textContent = "Week " + D.week;
@@ -765,7 +943,7 @@ function render() {
   D.inf = {};
   var infos = ids.map(infoOf);
   applyPlan(infos);
-  window.__infos = infos; window.__rb = function () { renderBoard(); }; window.UI_sb_reset = function () { UI.sb = {}; }; window.__rh = function () { renderHero(window.__infos); }; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
+  window.__infos = infos; window.__rb = function () { renderBoard(); }; window.UI_sb_reset = function () { UI.sb = {}; }; window.__rb = window.__rb || function () {}; window.__rh = function () { renderHero(window.__infos); }; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
   html += '<h2 class="group"><span>Starters · pick a game for each</span><span>' + infos.length + ' players</span></h2><div class="grid" style="margin-bottom:20px">';
   infos.forEach(function (i, pi) {
     var maxp = Math.max.apply(null, i.rows.map(function (g) { return g.proj; }).concat([1]));
@@ -798,7 +976,7 @@ function render() {
   var bench = (D.myRoster.players || []).filter(function (p) { return ids.indexOf(p) < 0; });
   if (bench.length) html += '<details class="benchbox"><summary>Bench and injured slot · ' + bench.length + ' players · no picks needed</summary><p class="hint">' + bench.map(function (p) { var q = D.dict[p] || {}; return esc((q.full_name || p) + " (" + (q.team || "?") + ")" + (q.injury_status ? " – " + q.injury_status : "")); }).join(" · ") + '</p></details>';
   $("groups").innerHTML = html;
-  renderMatchup(); renderTiming(infos); summary(); tonight(); renderHero(infos); sbSnap(infos); renderBoard();
+  renderMatchup(); renderTiming(infos); summary(); tonight(); renderHero(infos); sbSnap(infos); renderBoard(); if (UI.tab === 'trade') renderTrade(); if (UI.tab === 'fa') renderFA();
 }
 function summary() {
   var rec = 0, mine = 0, set = 0, n = 0;
@@ -829,11 +1007,16 @@ function savePicks() { lsSet("pw_picks_" + D.league.league_id + "_" + D.week, JS
 $("loginForm").addEventListener("submit", function (e) { e.preventDefault(); load($("u").value); });
 $("refresh").addEventListener("click", function () { load($("u").value); });
 document.addEventListener("change", function (e) {
+  if (e.target.id === "trPartner" && D) { UI.tr = { partner: e.target.value, give: {}, get: {} }; renderTrade(); return; }
   if (e.target.id === "finOpp" && D) { var k = "pw_finalopp_" + D.league.league_id + "_" + D.week, v = parseFloat(String(e.target.value).replace(",", ".")); if (!isNaN(v)) { UI.finOpp = UI.finOpp || {}; UI.finOpp[k] = v; lsSet(k, String(v)); } renderHero(window.__infos || []); }
 });
 document.addEventListener("click", function (e) {
   if (e.target.id === "clearAlerts" && D) { lsSet(alertKey(), "[]"); renderAlerts([]); return; }
   if (e.target.id === "heroUse") { $("useRec").click(); return; }
+  var tb = e.target.closest ? e.target.closest("[data-tab]") : null; if (tb) { showTab(tb.getAttribute("data-tab")); return; }
+  var tp = e.target.closest ? e.target.closest("[data-tr]") : null; if (tp && D) { var q = tp.getAttribute("data-tr").split("|"); UI.tr[q[0]][q[1]] = !UI.tr[q[0]][q[1]]; renderTrade(); return; }
+  var fp = e.target.closest ? e.target.closest("[data-fapos]") : null; if (fp && D) { UI.fa.pos = fp.getAttribute("data-fapos"); renderFA(); return; }
+  if (e.target.closest && e.target.closest("[data-famore]") && D) { UI.fa.more = true; renderFA(); return; }
   var fb = e.target.closest ? e.target.closest("[data-fin]") : null;
   if (fb) { var pr = fb.getAttribute("data-fin").split("|"), fk = "pw_final_" + D.league.league_id + "_" + D.week; UI.fin = UI.fin || {}; var fo = UI.fin[fk] || (UI.fin[fk] = {}); fo[pr[0]] = +pr[1]; lsSet(fk, JSON.stringify(fo)); renderHero(window.__infos || []); return; }
   if (e.target.id === "enableNotif") { try { Notification.requestPermission().then(function () { renderAlerts(); }); } catch (x) {} return; }
