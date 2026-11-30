@@ -916,10 +916,13 @@ function renderFA() {
     res.sort(function (a, b) { return b.gain - a.gain || b.f.v - a.f.v; }); D.faRes = res;
   }
   var all = D.faRes.filter(function (r) { return F.pos === "ALL" || r.f.pos.some(function (x) { return F.pos === "G" ? (x === "PG" || x === "SG") : F.pos === "F" ? (x === "SF" || x === "PF") : x === "C"; }); });
-  var good = all.filter(function (r) { return r.gain >= 0.5; }), shown = F.more ? good.slice(0, 15) : good.slice(0, 5);
+  var good = all.filter(function (r) { return r.gain >= 0.5; }), weak = false;
+  if (!good.length) { good = all.filter(function (r) { return r.gain > 0.05; }); weak = good.length > 0; }
+  var shown = F.more ? good.slice(0, 15) : good.slice(0, 5), scanned = freeAgents().length, top = D.faRes[0];
   var h = '<div class="pane"><div class="card2"><h2>Free agents worth picking up</h2><p class="sub">Players nobody in your league owns, ranked by how much they would improve your starting lineup per week if you added them and dropped the best player to cut. Check your league\'s waiver rules, a claim may not go through at once.</p>' +
     '<p style="margin-top:10px"><span class="seg" role="group" aria-label="Position">' + ["ALL", "G", "F", "C"].map(function (p) { return '<button type="button" data-fapos="' + p + '" class="' + (F.pos === p ? 'on' : '') + '">' + (p === "ALL" ? "All" : p) + '</button>'; }).join("") + '</span></p></div>';
-  if (!shown.length) h += '<div class="card2"><p class="sub">Nobody on the market would clearly improve your lineup right now. That means your roster is solid at this position filter.</p></div>';
+  if (!shown.length) h += '<div class="card2"><p class="sub">Nobody on the market would improve your starting lineup right now. I checked ' + scanned + ' free agents' + (top ? '; the best one, <b>' + esc(top.f.name) + '</b> (' + f1(top.f.v) + ' value), is still below your weakest starter.' : '.') + ' That usually means your roster is strong, since the best free agents in a league are rarely better than a good starter.</p></div>';
+  else if (weak) h += '<div class="card2"><p class="sub">No big upgrades out there. These are the best of what is available, and each adds less than half a point per week, so only act if you have a spare roster spot.</p></div>';
   shown.forEach(function (r) {
     var v = r.f, fl = formLine(v), why = [fl.charAt(0).toUpperCase() + fl.slice(1) + "."]; why.push("Plays " + v.games + " game" + (v.games === 1 ? "" : "s") + " " + (gamesWeek() === D.week ? "this week" : "next week") + ".");
     var rk = riskLine(v); var dv = r.drop ? valueOf(r.drop) : null;
