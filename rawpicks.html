@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoopsight pick finder</title>
+<style>body{font:15px system-ui;max-width:900px;margin:24px auto;padding:0 16px}pre{background:#f2f4f7;padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:12px}button,input{font:inherit;padding:8px 12px}</style></head><body>
+<h1>Pick finder</h1><p>Looks for any field in Sleeper's public data that says which game you picked. Press the button and send me a screenshot of the result.</p>
+<input id="u" value="barburange13"> <button id="go">Run</button><pre id="out">Waiting…</pre>
+<script>
+var A="https://api.sleeper.app/v1",o=document.getElementById("out");
+function g(u){return fetch(u).then(function(r){return r.json()})}
+function log(t){o.textContent+="\n"+t}
+document.getElementById("go").onclick=function(){
+ o.textContent="Loading…";var uid,lg,rid,wk;
+ g(A+"/state/nba").then(function(s){wk=s.week;log("state: "+JSON.stringify(s));return g(A+"/user/"+document.getElementById("u").value.toLowerCase())})
+ .then(function(u){uid=u.user_id;return g(A+"/user/"+uid+"/leagues/nba/2026")})
+ .then(function(ls){lg=ls[0];log("league settings: "+JSON.stringify(lg.settings));return g(A+"/league/"+lg.league_id+"/rosters")})
+ .then(function(rs){var m=rs.filter(function(r){return r.owner_id===uid})[0];rid=m.roster_id;log("\nROSTER keys: "+Object.keys(m).join(", "));log("roster settings: "+JSON.stringify(m.settings));log("roster metadata: "+JSON.stringify(m.metadata));
+  var ws=[wk,wk-1,5].filter(function(v,i,a){return v>0&&a.indexOf(v)===i});
+  return Promise.all(ws.map(function(w){return g(A+"/league/"+lg.league_id+"/matchups/"+w).then(function(ms){var me=ms.filter(function(x){return x.roster_id===rid})[0];log("\nMATCHUP week "+w+" keys: "+Object.keys(me).join(", "));var c=JSON.parse(JSON.stringify(me));log(JSON.stringify(c))})}))})
+ .then(function(){log("\nDone.")}).catch(function(e){log("Error: "+e.message)})};
+</script></body></html>
