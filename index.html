@@ -636,6 +636,13 @@ function renderHero(infos) {
       '<div class="hero-h num">' + f1(myPts) + '<small>your actual score</small></div>' +
       '<div class="hero-s">' + (tie ? 'Tied with ' : won ? 'You won against ' : 'You lost to ') + esc(opp) + ' ' + f1(opPts) + '. These are the points Sleeper recorded for the games you picked.</div></div></div>' +
       '<div class="hero-stats"><div class="hs"><b class="num">' + f1(myPts) + ' vs ' + f1(opPts) + '</b><span>final score</span></div></div>' +
+      '<div class="todo"><h2>Check against Sleeper</h2><table style="width:100%;font-size:13px;border-collapse:collapse">' +
+      startersOf(D.me).map(function (pid) {
+        var q = D.dict[pid] || {}, pp = D.me.players_points ? D.me.players_points[pid] : null, ws = D.weekStart || "0000-00-00";
+        var gs = (D.logs[pid] || []).filter(function (x) { return x.date >= ws; }).map(function (x) { return f1(x.fp); }).join(" + ");
+        return '<tr><td>' + esc(q.full_name || pid) + '</td><td class="num">' + (typeof pp === "number" ? f1(pp) : "-") + '</td><td class="hint">games this week: ' + (gs || "none found") + '</td></tr>';
+      }).join("") + '<tr><td><b>Sum of players</b></td><td class="num"><b>' + f1(startersOf(D.me).reduce(function (t, pid) { var v = D.me.players_points ? D.me.players_points[pid] : 0; return t + (typeof v === "number" ? v : 0); }, 0)) + '</b></td><td class="hint">Sleeper team total: ' + f1(myPts) + '</td></tr></table>' +
+      '<p class="hint" style="margin-top:8px">If this total is not the score you see in Sleeper, send me a screenshot of both.</p></div>' +
       '<div class="todo"><h2>What to do now</h2><p class="hint">Nothing. All games this week are done. New picks open when Sleeper starts the next week.</p></div>';
     return;
   }
