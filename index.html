@@ -239,6 +239,19 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
 .chip-g span { display: block; font-size: 11px; color: var(--muted); } .chip-g b { font-family: var(--font-display); font-size: 16px; }
 .chip-g.on { background: var(--accent); border-color: var(--accent); color: #fff; } .chip-g.on span { color: rgba(255,255,255,.85); }
 @media (max-width: 760px) { .fin-side .sc { font-size: 36px; } .fin-side input { font-size: 30px; } .fin-head { gap: 6px; } }
+
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.board h2 { font-size: 15px; margin: 0; } .board .sub { color: var(--muted); font-size: 13px; }
+.bd-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.bd-big { font-family: var(--font-display); font-size: 44px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+.bd-big.up { color: var(--ok); } .bd-big.down { color: var(--out); }
+.bd-weeks { display: flex; gap: 8px; align-items: flex-end; height: 92px; padding-top: 6px; }
+.bd-w { flex: 1 1 0; max-width: 64px; min-width: 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.bd-bar { width: 100%; border-radius: 6px 6px 3px 3px; min-height: 6px; transition: height .4s; }
+.bd-bar.up { background: var(--ok); } .bd-bar.down { background: var(--out); opacity: .8; } .bd-bar.flat { background: var(--line); }
+.bd-w small { font-size: 11px; color: var(--muted); }
+.bd-empty { display: flex; gap: 8px; align-items: center; }
+.bd-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); } .bd-dot.now { border-color: var(--accent); background: var(--accent-soft); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -258,6 +271,7 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
 
   <div id="app" hidden>
     <section class="hero" id="hero" aria-live="polite"></section>
+    <section class="board" id="board"></section>
     <section class="alerts" id="alerts" aria-live="polite" hidden></section>
     <section class="tonight" id="tonight" aria-live="polite" hidden></section>
     <details class="more" id="more"><summary>Full matchup table, decision calendar and numbers</summary><div>
@@ -275,7 +289,7 @@ details.more > div { display: flex; flex-direction: column; gap: 20px; }
       <span class="hint">Tap a game to mark it as your pick. Picks stay in this browser only.</span>
     </div></div></details>
 
-    <details class="settings">
+    <details class="settings" id="modelBox">
       <summary>Model settings</summary>
       <div class="settings-body">
         <div class="fields">
@@ -705,6 +719,44 @@ function renderHero(infos) {
     '<div class="todo"><h2>What to do now</h2>' + (shown.length ? '<ol>' + shown.map(function (x) { return '<li><span class="k ' + x.k + '">' + labels[x.k] + '</span><span class="t">' + x.t + '<small>' + x.s + '</small></span></li>'; }).join("") + '</ol>' + (more > 0 ? '<p class="hint" style="margin-top:6px">' + more + ' more in the decision calendar under "Full matchup table".</p>' : '') : '<p class="hint">Nothing to do right now. Every open pick is already on his best game.</p>') + '</div>' +
     '<div class="hero-foot"><span class="hint">' + planLine + '</span><span><button class="btn" id="heroUse" type="button">Use recommended picks' + (setN ? " (" + setN + " set)" : "") + '</button></span></div>';
 }
+
+/* ---------- scoreboard: the first advice saved each week vs Sleeper's default pick, scored with the real box scores once the week is over ---------- */
+function sbKey() { return "pw_sb_" + D.league.league_id; }
+function sbLoad() { UI.sb = UI.sb || {}; var k = sbKey(); if (!UI.sb[k]) { try { UI.sb[k] = JSON.parse(lsGet(k) || "{}") || {}; } catch (e) { UI.sb[k] = {}; } } return UI.sb[k]; }
+function sbSave() { lsSet(sbKey(), JSON.stringify(sbLoad())); }
+function sbSnap(infos) {
+  var sb = sbLoad(), w = String(D.week), cur = sb[w] || (sb[w] = {}), changed = false;
+  infos.forEach(function (i) {
+    if (cur[i.pid] || UI.off[i.pid] || i.locked != null || !i.rec) return;
+    var av = i.rows.filter(function (r) { return r.avail; }); if (!av.length) return;
+    var sl = av.reduce(function (x, r) { return (r.sp != null ? r.sp : -1) > (x.sp != null ? x.sp : -1) ? r : x; }, av[0]);
+    cur[i.pid] = { rec: i.rec.gid, sl: sl.gid }; changed = true;
+  });
+  if (changed) sbSave();
+}
+function sbWeekDone(w) {
+  var gs = D.sched.filter(function (g) { return String(g.week) === String(w); });
+  return gs.length > 0 && gs.every(function (g) { return g.status !== "pre_game" && g.date < todayET(); });
+}
+function sbScore(pid, gid) { var l = (D.logs[pid] || []).filter(function (x) { return String(x.gid) === String(gid); })[0]; return l ? l.fp : 0; }
+function renderBoard() {
+  var el = $("board"), sb = sbLoad(), rows = [];
+  Object.keys(sb).map(Number).sort(function (a, b) { return a - b; }).forEach(function (w) {
+    var pids = Object.keys(sb[w]); if (pids.length < 6 || !sbWeekDone(w)) return;
+    var a = 0, d = 0; pids.forEach(function (pid) { a += sbScore(pid, sb[w][pid].rec); d += sbScore(pid, sb[w][pid].sl); });
+    rows.push({ w: w, diff: a - d });
+  });
+  if (!rows.length) {
+    el.innerHTML = '<h2>Season scoreboard</h2><div class="bd-empty"><span class="bd-dot now"></span><span class="bd-dot"></span><span class="bd-dot"></span><span class="bd-dot"></span></div>' +
+      '<p class="sub">Hoopsight is saving its advice for Week ' + D.week + ' right now. When the week ends, this card shows whether following it would have beaten Sleeper\'s default picks, week by week.</p>';
+    return;
+  }
+  var tot = rows.reduce(function (t, r) { return t + r.diff; }, 0), wins = rows.filter(function (r) { return r.diff > 0.05; }).length, mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.diff); }).concat([5]));
+  el.innerHTML = '<h2>Season scoreboard</h2><div class="bd-top"><div class="bd-big num ' + (tot >= 0 ? 'up' : 'down') + '">' + (tot >= 0 ? '+' : '−') + f1(Math.abs(tot)) + ' pts</div>' +
+    '<div class="sub">Hoopsight advice vs Sleeper\'s default pick, over ' + rows.length + (rows.length === 1 ? ' week' : ' weeks') + '. Ahead in ' + wins + ' of ' + rows.length + '.</div></div>' +
+    '<div class="bd-weeks">' + rows.map(function (r) { var h = Math.max(6, Math.round(Math.abs(r.diff) / mx * 64)), c = Math.abs(r.diff) < 0.05 ? 'flat' : r.diff > 0 ? 'up' : 'down'; return '<div class="bd-w" title="Week ' + r.w + ': ' + (r.diff >= 0 ? '+' : '−') + f1(Math.abs(r.diff)) + ' pts"><div class="bd-bar ' + c + '" style="height:' + h + 'px"></div><small>W' + r.w + '</small></div>'; }).join("") + '</div>' +
+    '<p class="sub">Green means following the advice would have scored more than the default. Early weeks are a small sample, so read this as a trend, not proof.</p>';
+}
 function render() {
   $("leagueName").textContent = D.league.name;
   $("weekpill").textContent = "Week " + D.week;
@@ -713,7 +765,7 @@ function render() {
   D.inf = {};
   var infos = ids.map(infoOf);
   applyPlan(infos);
-  window.__infos = infos; window.__rh = function () { renderHero(window.__infos); }; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
+  window.__infos = infos; window.__rb = function () { renderBoard(); }; window.UI_sb_reset = function () { UI.sb = {}; }; window.__rh = function () { renderHero(window.__infos); }; window.D_dbg = function () { return D.plan && { b: D.plan.wpBase, p: D.plan.wpPlan, ch: D.plan.changed.map(function (c) { return c.name + " " + gl(c.to) + " " + c.kind; }) }; };
   html += '<h2 class="group"><span>Starters · pick a game for each</span><span>' + infos.length + ' players</span></h2><div class="grid" style="margin-bottom:20px">';
   infos.forEach(function (i, pi) {
     var maxp = Math.max.apply(null, i.rows.map(function (g) { return g.proj; }).concat([1]));
@@ -746,7 +798,7 @@ function render() {
   var bench = (D.myRoster.players || []).filter(function (p) { return ids.indexOf(p) < 0; });
   if (bench.length) html += '<details class="benchbox"><summary>Bench and injured slot · ' + bench.length + ' players · no picks needed</summary><p class="hint">' + bench.map(function (p) { var q = D.dict[p] || {}; return esc((q.full_name || p) + " (" + (q.team || "?") + ")" + (q.injury_status ? " – " + q.injury_status : "")); }).join(" · ") + '</p></details>';
   $("groups").innerHTML = html;
-  renderMatchup(); renderTiming(infos); summary(); tonight(); renderHero(infos);
+  renderMatchup(); renderTiming(infos); summary(); tonight(); renderHero(infos); sbSnap(infos); renderBoard();
 }
 function summary() {
   var rec = 0, mine = 0, set = 0, n = 0;
